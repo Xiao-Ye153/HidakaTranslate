@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hidaka Translate</title>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--paper:#f6f7f5;--ink:#141218;--blue:#8fd0ee;--pink:#ff4d8d}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"M PLUS 1p",sans-serif;color:var(--ink);background:var(--paper) radial-gradient(var(--blue) 1.2px,transparent 1.6px) 0 0/14px 14px;padding:18px 16px 40px;max-width:640px;margin:auto;overflow-x:hidden}
-h1,.d{font-family:"Dela Gothic One",sans-serif;font-weight:400}
+h1,h2,.d{font-family:"Dela Gothic One",sans-serif;font-weight:400}
 header{display:flex;justify-content:space-between;align-items:flex-start}
 h1{font-size:clamp(2.6rem,13vw,4.4rem);line-height:.95;text-shadow:4px 4px 0 var(--blue)}
 .jp{writing-mode:vertical-rl;font-family:"Dela Gothic One";color:var(--pink);font-size:1.15rem;letter-spacing:.2em}
-.lead{margin:14px 0 20px;max-width:30ch}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:14px 0 20px}
+.lead{max-width:30ch}
 .panel{position:relative;border:4px solid var(--ink);background:#fff;box-shadow:8px 8px 0 var(--ink);transform:rotate(-1deg);animation:slam .55s cubic-bezier(.2,1.6,.4,1)}
 @keyframes slam{from{transform:scale(1.25) rotate(6deg);opacity:0}}
 #drop{display:block;padding:34px 18px;text-align:center;cursor:pointer;clip-path:inset(0)}
@@ -28,8 +30,20 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 select,button,.save{font:800 1rem "M PLUS 1p";border:3px solid var(--ink);padding:13px;background:#fff;color:var(--ink)}
 select{flex:1;min-width:0}
 button{background:var(--pink);box-shadow:5px 5px 0 var(--ink);cursor:pointer}
+button.alt,.save{background:var(--blue)}
+button.sm{padding:6px 10px;font-size:.85rem;box-shadow:3px 3px 0 var(--ink)}
 button:active{transform:translate(5px,5px);box-shadow:none}
+button.sm:active{transform:translate(3px,3px)}
 button:disabled{opacity:.45}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.tools{display:none;margin:0 0 22px}
+.tools.on{display:block}
+.meter{height:18px;border:3px solid var(--ink);background:#fff;margin:10px 0 0}
+.meter i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}
+#count{font-weight:800}
+.tools .row{margin:14px 0 0;flex-wrap:wrap}
+.tools .row button{flex:1 1 140px}
+.tools small{display:block;margin-top:12px}
 article{margin:26px 0}
 .view{position:relative;overflow:hidden;--x:100%}
 .view img{display:block;width:100%}
@@ -38,20 +52,31 @@ article{margin:26px 0}
 .view input{position:absolute;inset:0;width:100%;height:100%;opacity:0;touch-action:pan-y}
 .busy:before{content:"";position:absolute;z-index:2;left:0;right:0;height:70px;background:linear-gradient(transparent,var(--blue));border-bottom:4px solid var(--ink);opacity:.8;animation:scan 1.6s ease-in-out infinite alternate}
 @keyframes scan{from{top:-70px}to{top:calc(100% - 4px)}}
-.status{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;font-weight:800}
-.save{text-decoration:none;background:var(--blue)}
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;font-weight:800}
+.save{text-decoration:none}
 .sfx{position:fixed;left:50%;top:45%;z-index:9;pointer-events:none;font-size:4.5rem;color:var(--pink);-webkit-text-stroke:3px var(--ink);animation:pop .9s forwards}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(.2) rotate(-20deg)}30%{transform:translate(-50%,-50%) scale(1.2) rotate(-8deg)}100%{transform:translate(-50%,-80%) rotate(-8deg);opacity:0}}
+dialog{margin:auto;width:min(92vw,620px);max-height:85vh;overflow:auto;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);background:#fff;color:var(--ink);padding:16px}
+dialog::backdrop{background:rgba(20,18,24,.6)}
+dialog h2{font-size:1.7rem;text-shadow:3px 3px 0 var(--blue)}
+.hbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.hit img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border:3px solid var(--ink)}
+.hit small{display:block;margin:6px 0;font-size:.75rem;overflow-wrap:anywhere}
+.hit div{display:flex;gap:8px}
 footer{font-size:.85rem;margin-top:30px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
 <header><h1>Hidaka<br>Translate</h1><span class="jp">翻訳しよう</span></header>
-<p class="lead">Masukin halaman manga, keluar lagi sudah pakai bahasamu.</p>
+<div class="top">
+  <p class="lead">Masukin halaman manga, keluar lagi sudah pakai bahasamu.</p>
+  <button id="open" class="alt sm">Riwayat</button>
+</div>
 <label id="drop" class="panel">
   <span class="bubble d" id="word">何だと！？</span>
-  <p>Ketuk buat pilih halaman (bisa banyak)</p>
+  <p>Ketuk buat pilih halaman (bisa banyak, langsung diterjemahkan)</p>
   <input type="file" id="file" accept="image/*" multiple>
 </label>
 <div class="row">
@@ -60,13 +85,53 @@ footer{font-size:.85rem;margin-top:30px}
   </select>
   <button id="go" disabled>Terjemahkan</button>
 </div>
+<section class="tools panel" style="transform:none;padding:16px;animation:none">
+  <span id="count" aria-live="polite"></span>
+  <div class="meter"><i id="meter"></i></div>
+  <div class="row">
+    <button id="zip" class="alt" disabled>Unduh ZIP</button>
+    <button id="seq" class="alt" disabled>Unduh satu-satu otomatis</button>
+    <button id="clear">Kosongkan</button>
+  </div>
+  <small>Mau manual? Pakai tombol Unduh di bawah tiap halaman. Nama file diberi nomor urut supaya galeri rapi.</small>
+</section>
 <main id="list"></main>
-<footer>Gambar dikirim ke translatemanga.net buat diproses. Scraper oleh <a href="https://whatsapp.com/channel/0029VbDyL6d9RZAh3JjEM325">IzzXd</a>.</footer>
+<footer>Dibuat oleh Alan. Gambar dikirim ke translatemanga.net buat diproses. Scraper: <a href="https://whatsapp.com/channel/0029VbDyL6d9RZAh3JjEM325">IzzXd</a>.</footer>
+
+<dialog id="hist">
+  <h2>Riwayat</h2>
+  <div class="hbar">
+    <button id="hzip" class="alt sm">Unduh semua ZIP</button>
+    <button id="hclear" class="sm">Hapus semua</button>
+    <button id="hclose" class="sm">Tutup</button>
+  </div>
+  <p id="hempty">Belum ada riwayat. Hasil terjemahan tersimpan di browser ini.</p>
+  <div class="hgrid" id="hgrid"></div>
+</dialog>
+
 <script>
-const $=s=>document.querySelector(s),pages=[];
+const $=s=>document.querySelector(s),pages=[],queue=[],MAX=5,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let active=0,seq=0;
 const words=['何だと！？','Apa katamu!?','뭐라고!?','What!?'];let w=0;
 setInterval(()=>$('#word').textContent=words[++w%4],1800);
 
+/* ---------- util ---------- */
+const pad=n=>String(n).padStart(3,'0');
+const ext=b=>({'image/png':'png','image/webp':'webp','image/gif':'gif'}[b.type]||'jpg');
+const bn=n=>n.replace(/\.[^.]+$/,'').replace(/[^\w\-]+/g,'_').slice(0,40)||'halaman';
+const fname=(p,n)=>pad(n)+'-'+bn(p.file.name)+'.'+ext(p.blob);
+const hname=it=>bn(it.name)+'-'+it.lang+'.'+ext(it.blob);
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function sfx(t){const s=document.createElement('div');s.className='sfx d';s.textContent=t;document.body.append(s);setTimeout(()=>s.remove(),900)}
+
+/* ---------- riwayat (IndexedDB) ---------- */
+const db=(()=>{let p;
+  const open=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('hidaka',1);r.onupgradeneeded=()=>r.result.createObjectStore('h',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const tx=async(m,f)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction('h',m),r=f(t.objectStore('h'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+  return{put:v=>tx('readwrite',s=>s.put(v)).catch(()=>{}),all:()=>tx('readonly',s=>s.getAll()).catch(()=>[]),del:id=>tx('readwrite',s=>s.delete(id)).catch(()=>{}),clear:()=>tx('readwrite',s=>s.clear()).catch(()=>{})};
+})();
+
+/* ---------- gambar ---------- */
 async function shrink(file){
   const img=await createImageBitmap(file),c=document.createElement('canvas');
   let max=2200,q=.9,out;
@@ -76,48 +141,151 @@ async function shrink(file){
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
     out=c.toDataURL('image/jpeg',q);max*=.85;q-=.05;
   }while(out.length>3.5e6);
+  img.close&&img.close();
   return out;
 }
-async function add(files){
-  for(const f of files){
-    if(!f.type.startsWith('image/'))continue;
-    try{
-      const data=await shrink(f),el=document.createElement('article');
-      el.innerHTML='<div class="panel view"><img alt="Halaman asli"></div><div class="status"><span aria-live="polite">Siap diterjemahkan</span></div>';
-      el.querySelector('img').src=data;$('#list').append(el);pages.push({data,el,done:false});
-    }catch{alert('Gambar '+f.name+' tidak bisa dibaca');}
+async function getBlob(url){
+  try{const r=await fetch(url);if(r.ok){const b=await r.blob();if(b.type.startsWith('image/'))return b}}catch{}
+  const r=await fetch('/api/img?u='+encodeURIComponent(url));
+  if(!r.ok)throw new Error('Hasil gagal diunduh, coba ulangi');
+  return r.blob();
+}
+
+/* ---------- antrean paralel ---------- */
+function ui(p,msg,busy){p.msg.textContent=msg;p.view.classList.toggle('busy',!!busy)}
+function prog(){
+  const n=pages.length,d=pages.filter(p=>p.state==='done').length,f=pages.filter(p=>p.state==='fail').length;
+  $('#meter').style.width=(n?(d+f)/n*100:0)+'%';
+  $('#count').textContent=d+' dari '+n+' halaman selesai'+(f?', '+f+' gagal':'');
+  $('.tools').classList.toggle('on',n>0);
+  $('#zip').disabled=$('#seq').disabled=!d;
+  $('#go').disabled=!pages.some(p=>p.state==='idle'||p.state==='fail');
+}
+function enqueue(ps){
+  ps.forEach(p=>{p.lang=$('#lang').value;p.state='wait';ui(p,'Antre…');queue.push(p)});
+  prog();pump();
+}
+function pump(){
+  while(active<MAX&&queue.length){
+    const p=queue.shift();active++;
+    run(p).finally(()=>{active--;prog();if(!active&&!queue.length&&pages.some(x=>x.state==='done'))sfx('バン!');pump()});
   }
-  $('#go').disabled=!pages.some(p=>!p.done);
+}
+async function run(p){
+  p.state='run';ui(p,'Membaca balon teks…',1);
+  try{
+    const body=JSON.stringify({image:(await shrink(p.file)).split(',')[1],lang:p.lang});
+    let j,e;
+    for(let t=0;t<3;t++){
+      try{
+        const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body});
+        j=await r.json().catch(()=>({}));
+        if(r.ok&&j.url)break;
+        e=new Error(j.error||'Server gagal, coba lagi');e.quota=r.status===429;j=null;
+      }catch(x){e=x;j=null}
+      if(e.quota&&t)break;
+      if(t<2){ui(p,'Mencoba lagi…',1);await sleep(2000*(t+1))}
+    }
+    if(!j)throw e;
+    ui(p,'Mengambil hasil…',1);
+    p.blob=await getBlob(j.url);
+    await show(p);
+    p.state='done';
+    db.put({id:p.id,ts:Date.now(),name:p.file.name,lang:p.lang,blob:p.blob});
+  }catch(e){
+    p.state='fail';ui(p,e.message||'Gagal');
+    const b=document.createElement('button');b.className='sm';b.textContent='Ulangi';
+    b.onclick=()=>{b.remove();enqueue([p])};p.status.append(b);
+  }
+  p.view.classList.remove('busy');
+}
+async function show(p){
+  const after=new Image();after.className='after';after.alt='Hasil terjemahan';
+  await new Promise((ok,no)=>{after.onload=ok;after.onerror=()=>no(new Error('Hasil gagal dimuat'));after.src=URL.createObjectURL(p.blob)});
+  const v=p.view;
+  v.append(after);v.insertAdjacentHTML('beforeend','<i class="line"></i><input type="range" min="0" max="100" value="0" aria-label="Geser bandingkan">');
+  v.classList.add('done');v.style.setProperty('--x','0%');
+  v.querySelector('input').oninput=e=>v.style.setProperty('--x',e.target.value+'%');
+  p.msg.textContent='Geser gambar buat lihat aslinya';
+  const b=document.createElement('button');b.className='sm alt';b.textContent='Unduh';
+  b.onclick=()=>save(p.blob,fname(p,pages.indexOf(p)+1));p.status.append(b);
+}
+
+/* ---------- tambah gambar ---------- */
+function add(files){
+  files=files.filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const fresh=files.map(file=>{
+    const el=document.createElement('article');
+    el.innerHTML='<div class="panel view"><img alt="Halaman asli"></div><div class="status"><span aria-live="polite">Antre…</span></div>';
+    el.querySelector('img').src=URL.createObjectURL(file);
+    $('#list').append(el);
+    return{file,el,id:Date.now()+'-'+(seq++),state:'idle',view:el.querySelector('.view'),status:el.querySelector('.status'),msg:el.querySelector('.status span')};
+  });
+  pages.push(...fresh);
+  enqueue(fresh);
 }
 $('#file').onchange=e=>{add([...e.target.files]);e.target.value=''};
 const drop=$('#drop');
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
 drop.ondragleave=()=>drop.classList.remove('over');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');add([...e.dataTransfer.files])};
+$('#go').onclick=()=>{sfx('ドン!');enqueue(pages.filter(p=>p.state==='idle'||p.state==='fail'))};
+$('#clear').onclick=()=>{
+  if(active||queue.length)return alert('Tunggu sampai semua halaman selesai diterjemahkan.');
+  pages.length=0;$('#list').innerHTML='';prog();
+};
 
-function sfx(t){const s=document.createElement('div');s.className='sfx d';s.textContent=t;document.body.append(s);setTimeout(()=>s.remove(),900)}
+/* ---------- unduh ---------- */
+$('#zip').onclick=async e=>{
+  const b=e.currentTarget,t=b.textContent;b.disabled=true;
+  try{
+    const z=new JSZip();
+    pages.forEach((p,i)=>p.state==='done'&&z.file(fname(p,i+1),p.blob));
+    const out=await z.generateAsync({type:'blob',compression:'STORE'},m=>b.textContent='Menyusun '+Math.round(m.percent)+'%');
+    save(out,'hidaka-translate-'+new Date().toISOString().slice(0,10)+'.zip');
+  }catch{alert('Gagal bikin ZIP. Cek koneksi lalu coba lagi.')}
+  b.textContent=t;b.disabled=false;
+};
+$('#seq').onclick=async e=>{
+  const b=e.currentTarget,t=b.textContent,list=pages.map((p,i)=>[p,i+1]).filter(([p])=>p.state==='done');
+  b.disabled=true;
+  for(const [k,[p,n]] of list.entries()){b.textContent='Mengunduh '+(k+1)+'/'+list.length;save(p.blob,fname(p,n));await sleep(900)}
+  b.textContent=t;b.disabled=false;
+};
 
-$('#go').onclick=async()=>{
-  const go=$('#go');go.disabled=true;sfx('ドン!');
-  for(const p of pages.filter(p=>!p.done)){
-    const view=p.el.querySelector('.view'),status=p.el.querySelector('.status'),msg=status.querySelector('span');
-    view.classList.add('busy');msg.textContent='Membaca balon teks…';
-    try{
-      const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:p.data.split(',')[1],lang:$('#lang').value})});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok||!j.url)throw new Error(j.error||'Server gagal, coba lagi');
-      const after=new Image();after.className='after';after.alt='Hasil terjemahan';
-      await new Promise((ok,no)=>{after.onload=ok;after.onerror=()=>no(new Error('Hasil gagal dimuat'));after.src=j.url});
-      view.append(after);view.insertAdjacentHTML('beforeend','<i class="line"></i><input type="range" min="0" max="100" value="0" aria-label="Geser bandingkan">');
-      view.classList.add('done');view.style.setProperty('--x','0%');
-      view.querySelector('input').oninput=e=>view.style.setProperty('--x',e.target.value+'%');
-      msg.textContent='Geser gambar buat lihat aslinya';
-      const a=document.createElement('a');a.className='save';a.href=j.url;a.target='_blank';a.rel='noopener';a.textContent='Buka hasil';status.append(a);
-      p.done=true;sfx('バン!');
-    }catch(e){msg.textContent=e.message}
-    view.classList.remove('busy');
+/* ---------- menu riwayat ---------- */
+const dlg=$('#hist');let urls=[];
+async function openHist(){
+  const items=(await db.all()).sort((a,b)=>b.ts-a.ts),g=$('#hgrid');
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];g.innerHTML='';
+  $('#hempty').hidden=!!items.length;
+  $('#hzip').disabled=$('#hclear').disabled=!items.length;
+  for(const it of items){
+    const u=URL.createObjectURL(it.blob);urls.push(u);
+    const d=document.createElement('div');d.className='hit';
+    d.innerHTML='<img alt=""><small></small><div><button class="sm alt">Unduh</button><button class="sm">Hapus</button></div>';
+    d.querySelector('img').src=u;
+    d.querySelector('small').textContent=it.name+', '+new Date(it.ts).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});
+    const [dl,rm]=d.querySelectorAll('button');
+    dl.onclick=()=>save(it.blob,hname(it));
+    rm.onclick=async()=>{await db.del(it.id);openHist()};
+    g.append(d);
   }
-  go.disabled=!pages.some(p=>!p.done);
+  if(!dlg.open)dlg.showModal();
+}
+$('#open').onclick=openHist;
+$('#hclose').onclick=()=>dlg.close();
+dlg.onclose=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
+$('#hclear').onclick=async()=>{if(confirm('Hapus semua riwayat?')){await db.clear();openHist()}};
+$('#hzip').onclick=async e=>{
+  const b=e.currentTarget,t=b.textContent;b.disabled=true;
+  try{
+    const z=new JSZip(),items=(await db.all()).sort((a,b)=>a.ts-b.ts);
+    items.forEach((it,i)=>z.file(pad(i+1)+'-'+hname(it),it.blob));
+    const out=await z.generateAsync({type:'blob',compression:'STORE'},m=>b.textContent='Menyusun '+Math.round(m.percent)+'%');
+    save(out,'hidaka-riwayat-'+new Date().toISOString().slice(0,10)+'.zip');
+  }catch{alert('Gagal bikin ZIP')}
+  b.textContent=t;b.disabled=false;
 };
 </script>
 </body>
