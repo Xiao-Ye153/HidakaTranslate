@@ -4,12 +4,25 @@ const LANGS = ['Indonesian', 'English', 'Malay', 'Japanese', 'Korean'];
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Pakai POST' });
   const { image, lang } = req.body || {};
-  if (typeof image !== 'string' || !image || !LANGS.includes(lang)) return res.status(400).json({ error: 'Gambar atau bahasa tidak valid' });
+  if (typeof image !== 'string' || !image || !LANGS.includes(lang)) {
+    return res.status(400).json({ error: 'Gambar atau bahasa tidak valid' });
+  }
+
   try {
-    const url = await translate(Buffer.from(image, 'base64'), lang, 'image/jpeg');
-    res.status(200).json({ url });
+    const result = await translate(Buffer.from(image, 'base64'), lang);
+    if (!result.status || !result.resultUrl) {
+      const msg = String(result.error || 'Gagal menerjemahkan gambar');
+      const isLimit = /402|403|429|credit|limit|quota/i.test(msg);
+      return res.status(isLimit ? 429 : 502).json({
+        error: isLimit ? 'Kuota layanan terjemahan habis. Coba lagi nanti.' : msg
+      });
+    }
+
+    return res.status(200).json({ url: result.resultUrl });
   } catch (e) {
     const limit = [402, 403, 429].includes(e.status);
-    res.status(limit ? 429 : 502).json({ error: limit ? 'Kuota layanan terjemahan habis. Coba lagi nanti.' : e.message });
+    return res.status(limit ? 429 : 502).json({
+      error: limit ? 'Kuota layanan terjemahan habis. Coba lagi nanti.' : e.message
+    });
   }
 };
