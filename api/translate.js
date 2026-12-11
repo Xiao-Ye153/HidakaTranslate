@@ -9,7 +9,13 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const result = await translate(Buffer.from(image, 'base64'), lang);
+    const result = await Promise.race([
+      translate(Buffer.from(image, 'base64'), lang),
+      new Promise((_, no) => setTimeout(() => {
+        const t = new Error('Layanan terjemahan lagi lambat/penuh. Coba ulangi sebentar lagi.');
+        t.status = 504; no(t);
+      }, 54000))
+    ]);
     if (!result.status || !result.resultUrl) {
       const msg = String(result.error || 'Gagal menerjemahkan gambar');
       const isLimit = /402|403|429|credit|limit|quota/i.test(msg);
@@ -21,7 +27,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({ url: result.resultUrl });
   } catch (e) {
     const limit = [402, 403, 429].includes(e.status);
-    return res.status(limit ? 429 : 502).json({
+    return res.status(limit ? 429 : (e.status === 504 ? 504 : 502)).json({
       error: limit ? 'Kuota layanan terjemahan habis. Coba lagi nanti.' : e.message
     });
   }
