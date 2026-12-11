@@ -181,7 +181,7 @@ async function run(p){
         const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body});
         j=await r.json().catch(()=>({}));
         if(r.ok&&j.url)break;
-        e=new Error(j.error||'Server gagal, coba lagi');e.quota=r.status===429;j=null;
+        e=new Error(j.error||(r.status===504||r.status===408?'Server kehabisan waktu (layanan terjemahan lagi lambat/penuh). Coba ulangi.':'Server gagal ('+r.status+'), coba lagi'));e.quota=r.status===429||r.status===504;j=null;
       }catch(x){e=x;j=null}
       if(e.quota&&t)break;
       if(t<2){ui(p,'Mencoba lagi…',1);await sleep(2000*(t+1))}
